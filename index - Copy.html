@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Hotel Management System</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f4f6fb;
+    color: #202638;
+}
+
+header {
+    background: #18243b;
+    color: white;
+    padding: 24px 7%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+header h1 { font-size: 22px; margin: 0; }
+header span { color: #b9c7df; font-size: 13px; }
+
+main {
+    max-width: 1100px;
+    margin: 30px auto;
+    padding: 0 20px;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 22px;
+}
+
+.stat, .panel {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 4px 18px #1b2a4410;
+}
+
+.stat small { color: #667085; }
+
+.stat strong {
+    display: block;
+    font-size: 28px;
+    margin-top: 8px;
+    color: #263a60;
+}
+
+.layout {
+    display: grid;
+    grid-template-columns: 330px 1fr;
+    gap: 18px;
+}
+
+h2 { font-size: 18px; margin: 0 0 18px; }
+
+.field { margin-bottom: 13px; }
+
+label {
+    display: block;
+    font-size: 13px;
+    margin-bottom: 6px;
+    color: #475467;
+}
+
+input, select {
+    width: 100%;
+    padding: 11px;
+    border: 1px solid #d5dbe5;
+    border-radius: 7px;
+    font-size: 14px;
+    background: white;
+}
+
+button {
+    border: 0;
+    border-radius: 7px;
+    padding: 10px 13px;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.primary { background: #315da8; color: white; width: 100%; }
+.action { background: #eaf0fb; color: #244b8d; margin: 2px; }
+.danger { background: #ffeded; color: #a52d2d; }
+
+.message {
+    font-size: 13px;
+    min-height: 18px;
+    margin-top: 10px;
+    color: #315da8;
+}
+
+.toolbar { display: flex; gap: 10px; margin-bottom: 14px; }
+.toolbar input { flex: 1; }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+
+th, td {
+    text-align: left;
+    padding: 12px 8px;
+    border-bottom: 1px solid #edf0f4;
+}
+
+th { color: #667085; font-weight: 600; }
+
+.status {
+    padding: 5px 8px;
+    border-radius: 20px;
+    font-size: 11px;
+    background: #e6f7ed;
+    color: #187044;
+}
+
+.status.occupied { background: #fff1dc; color: #93600b; }
+
+.empty { text-align: center; color: #7b8495; padding: 25px; }
+
+@media(max-width:760px) {
+    .layout { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr; }
+    header { align-items: flex-start; flex-direction: column; }
+    .table-wrap { overflow-x: auto; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>🏨 Hotel Management System</h1>
+    <span>Room management dashboard</span>
+</header>
+
+<main>
+
+<section class="stats">
+    <div class="stat">
+        <small>Total rooms</small>
+        <strong id="total">0</strong>
+    </div>
+    <div class="stat">
+        <small>Available</small>
+        <strong id="available">0</strong>
+    </div>
+    <div class="stat">
+        <small>Occupied</small>
+        <strong id="occupied">0</strong>
+    </div>
+</section>
+
+<section class="layout">
+
+    <div class="panel">
+        <h2>Add a new room</h2>
+
+        <form id="addForm">
+            <div class="field">
+                <label for="roomNo">Room number</label>
+                <input id="roomNo" type="number" required>
+            </div>
+
+            <div class="field">
+                <label for="roomType">Room type</label>
+                <select id="roomType" required>
+                    <option>Single</option>
+                    <option>Double</option>
+                    <option>Deluxe</option>
+                    <option>Suite</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="price">Price per night</label>
+                <input id="price" type="number" min="1" required>
+            </div>
+
+            <button class="primary" type="submit">+ Add room</button>
+        </form>
+
+        <div class="message" id="message"></div>
+    </div>
+
+    <div class="panel">
+        <h2>Room list</h2>
+
+        <div class="toolbar">
+            <input id="search" placeholder="Search by room no, type or guest...">
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Room No</th>
+                        <th>Type</th>
+                        <th>Price/night</th>
+                        <th>Guest</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="roomRows">
+                    <tr>
+                        <td colspan="6" class="empty">No rooms added yet.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</section>
+
+</main>
+
+<script>
+
+let allRooms = [];
+
+async function loadRooms() {
+    const response = await fetch('/api/rooms');
+    allRooms = await response.json();
+
+    document.getElementById('total').textContent = allRooms.length;
+    document.getElementById('available').textContent =
+        allRooms.filter(r => !r.occupied).length;
+    document.getElementById('occupied').textContent =
+        allRooms.filter(r => r.occupied).length;
+
+    renderRooms();
+}
+
+function renderRooms() {
+    const q = document.getElementById('search').value.toLowerCase();
+
+    const rooms = allRooms.filter(r =>
+        String(r.number).includes(q) ||
+        r.type.toLowerCase().includes(q) ||
+        r.guest.toLowerCase().includes(q)
+    );
+
+    const rows = document.getElementById('roomRows');
+
+    if (!rooms.length) {
+        rows.innerHTML = `
+        <tr>
+            <td colspan="6" class="empty">No matching rooms found.</td>
+        </tr>`;
+        return;
+    }
+
+    rows.innerHTML = rooms.map(r => `
+    <tr>
+        <td>${r.number}</td>
+        <td>${escapeHtml(r.type)}</td>
+        <td>${r.price}</td>
+        <td>${r.occupied ? escapeHtml(r.guest) : '-'}</td>
+        <td>
+            <span class="status ${r.occupied ? 'occupied' : ''}">
+                ${r.occupied ? 'Occupied' : 'Available'}
+            </span>
+        </td>
+        <td>
+            ${r.occupied
+            ? `<button class="action" onclick="checkOut(${r.number})">Check-out</button>`
+            : `<button class="action" onclick="checkIn(${r.number})">Check-in</button>`}
+
+            <button class="action danger" onclick="deleteRoom(${r.number})">Delete</button>
+        </td>
+    </tr>
+    `).join('');
+}
+
+function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, c => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    }[c]));
+}
+
+function showMessage(text) {
+    document.getElementById('message').textContent = text;
+}
+
+document.getElementById('addForm').addEventListener('submit', async e => {
+    e.preventDefault();
+
+    const data = new URLSearchParams({
+        number: document.getElementById('roomNo').value,
+        type: document.getElementById('roomType').value,
+        price: document.getElementById('price').value
+    });
+
+    const result = await (
+        await fetch('/api/rooms', { method: 'POST', body: data })
+    ).json();
+
+    showMessage(result.message);
+
+    if (result.success) {
+        e.target.reset();
+        loadRooms();
+    }
+});
+
+async function checkIn(number) {
+    const guest = prompt('Enter guest name:');
+    if (!guest || !guest.trim()) return;
+
+    const result = await (
+        await fetch(`/api/checkin?id=${number}&guest=${encodeURIComponent(guest.trim())}`,
+            { method: 'POST' })
+    ).json();
+
+    showMessage(result.message);
+    loadRooms();
+}
+
+async function checkOut(number) {
+    const result = await (
+        await fetch(`/api/checkout?id=${number}`, { method: 'POST' })
+    ).json();
+
+    showMessage(result.message);
+    loadRooms();
+}
+
+async function deleteRoom(number) {
+    if (!confirm('Delete this room?')) return;
+
+    const result = await (
+        await fetch(`/api/rooms?id=${number}`, { method: 'DELETE' })
+    ).json();
+
+    showMessage(result.message);
+    loadRooms();
+}
+
+document.getElementById('search').addEventListener('input', renderRooms);
+
+loadRooms();
+
+</script>
+
+</body>
+</html>
